@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Error | Personal Expense Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Personal Expense Tracker</h1>
+            <p>Could not connect to the MySQL database</p>
+        </header>
+
+        <section>
+            <h2>Database connection failed</h2>
+            <p class="empty">{{ error }}</p>
+            <p style="margin-top: 16px; font-size: 14px; color: #858ba2;">
+                Make sure MySQL is running, your <code>.env</code> file has the
+                right credentials, and you have run <code>python init_db.py</code>.
+            </p>
+        </section>
+    </div>
+</body>
+</html>

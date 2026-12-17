@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} · SpendWise</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><text x='16' y='22' font-size='17' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'>₹</text></svg>">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="layout">
+
+    <aside class="sidebar" id="sidebar">
+        <a href="{{ url_for('dashboard') }}" class="brand">
+            <span class="brand-logo">₹</span>
+            <span>
+                <strong>SpendWise</strong>
+                <small>Expense Tracker</small>
+            </span>
+        </a>
+
+        <nav class="nav">
+            <p class="nav-label">Menu</p>
+            <a href="{{ url_for('dashboard') }}" class="{{ 'active' if active == 'dashboard' }}">
+                <svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg>
+                Dashboard
+            </a>
+            <a href="{{ url_for('expenses_page') }}" class="{{ 'active' if active == 'expenses' }}">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z"/></svg>
+                Expenses
+            </a>
+            <a href="{{ url_for('data_structures_page') }}" class="{{ 'active' if active == 'ds' }}">
+                <svg viewBox="0 0 24 24"><path d="M4 4h7v4H4V4Zm0 6h7v4H4v-4Zm0 6h7v4H4v-4Zm9-6h7v4h-7v-4Zm0-6h7v4h-7V4Z"/></svg>
+                Data Structures
+            </a>
+
+            <p class="nav-label">Reports</p>
+            <a href="{{ url_for('export_csv') }}">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.6l3.3-3.3 1.4 1.4L12 16.4l-4.7-4.7 1.4-1.4 3.3 3.3V3h2ZM5 19h14v2H5v-2Z" transform="translate(-1 0)"/></svg>
+                Export CSV
+            </a>
+        </nav>
+
+        <div class="sidebar-card">
+            <p class="sidebar-card-title">Python Data Structures</p>
+            <div class="chips">
+                <span>List</span><span>Dict</span><span>Stack</span><span>Queue</span>
+            </div>
+            <p class="sidebar-card-note">Flask · MySQL</p>
+        </div>
+    </aside>
+
+    <div class="overlay" id="overlay"></div>
+
+    <main class="main">
+        <header class="topbar">
+            <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">
+                <svg viewBox="0 0 24 24"><path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"/></svg>
+            </button>
+            <div>
+                <h1>{% block heading %}{% endblock %}</h1>
+                <p class="subtitle">{% block subheading %}{% endblock %}</p>
+            </div>
+            <div class="topbar-actions">
+                <span class="date-pill">{{ today.strftime('%a, %d %b %Y') }}</span>
+                <button class="btn btn-primary" data-open="addModal">
+                    <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg>
+                    Add Expense
+                </button>
+            </div>
+        </header>
+
+        <div class="toasts">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for kind, message in messages %}
+                    <div class="toast toast-{{ kind if kind in ['success', 'error', 'info'] else 'info' }}">
+                        <span class="toast-icon">{% if kind == 'error' %}!{% elif kind == 'success' %}✓{% else %}i{% endif %}</span>
+                        <span>{{ message }}</span>
+                        <button class="toast-close" aria-label="Dismiss">×</button>
+                    </div>
+                {% endfor %}
+            {% endwith %}
+        </div>
+
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+
+        <footer class="footer">
+            SpendWise · Personal Expense Tracker · Built with Python, Flask &amp; MySQL
+        </footer>
+    </main>
+</div>
+
+<!-- Add expense modal -->
+<dialog class="modal" id="addModal">
+    <form method="POST" action="{{ url_for('add_expense') }}" class="modal-body">
+        <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+        <div class="modal-head">
+            <div>
+                <h2>Add new expense</h2>
+                <p>Saved to MySQL and pushed onto the stack and queue.</p>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+        </div>
+
+        <label class="field">
+            <span>Expense name</span>
+            <input type="text" name="name" maxlength="100" placeholder="e.g. Canteen lunch" required autofocus>
+        </label>
+
+        <div class="field-row">
+            <label class="field">
+                <span>Amount (₹)</span>
+                <input type="number" name="amount" min="0.01" step="0.01" placeholder="0.00" required>
+            </label>
+            <label class="field">
+                <span>Date</span>
+                <input type="date" name="expense_date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required>
+            </label>
+        </div>
+
+        <div class="field">
+            <span>Category</span>
+            <div class="category-picker">
+                {% for name, meta in categories.items() %}
+                    <label class="category-option" style="--c: {{ meta.color }}">
+                        <input type="radio" name="category" value="{{ name }}" {{ 'checked' if loop.first }}>
+                        <span><i>{{ meta.icon }}</i>{{ name }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <label class="field">
+            <span>Note <em>(optional)</em></span>
+            <input type="text" name="note" maxlength="255" placeholder="Add a short note">
+        </label>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Save expense</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Confirm modal -->
+<dialog class="modal modal-sm" id="confirmModal">
+    <div class="modal-body">
+        <h2 id="confirmTitle">Are you sure?</h2>
+        <p id="confirmText" class="muted"></p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirmOk">Confirm</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

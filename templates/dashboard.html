@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subheading %}Overview of your spending for {{ month_name }}{% endblock %}
+
+{% block content %}
+
+<section class="stats">
+    <div class="stat stat-hero">
+        <div class="stat-top">
+            <span class="stat-label">Total spent</span>
+            <span class="stat-badge">All time</span>
+        </div>
+        <p class="stat-value">₹{{ total|inr }}</p>
+        <p class="stat-foot">{{ count }} transaction{{ '' if count == 1 else 's' }} recorded</p>
+    </div>
+
+    <div class="stat">
+        <span class="stat-icon" style="--c:#4f46e5">📅</span>
+        <span class="stat-label">This month</span>
+        <p class="stat-value">₹{{ month_total|inr }}</p>
+        <p class="stat-foot">{{ month_count }} expense{{ '' if month_count == 1 else 's' }}</p>
+    </div>
+
+    <div class="stat">
+        <span class="stat-icon" style="--c:#10b981">☀️</span>
+        <span class="stat-label">Today</span>
+        <p class="stat-value">₹{{ today_total|inr }}</p>
+        <p class="stat-foot">Last 7 days: ₹{{ week_total|inr }}</p>
+    </div>
+
+    <div class="stat">
+        <span class="stat-icon" style="--c:#f59e0b">📈</span>
+        <span class="stat-label">Average expense</span>
+        <p class="stat-value">₹{{ average|inr }}</p>
+        <p class="stat-foot">
+            {% if highest %}Highest: {{ highest.name }} (₹{{ highest.amount|inr }}){% else %}No data yet{% endif %}
+        </p>
+    </div>
+</section>
+
+<section class="grid-2">
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Monthly budget</h2>
+                <p class="muted">{{ month_name }}</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" data-open="budgetModal">Edit budget</button>
+        </div>
+
+        {% set level = 'danger' if budget_used >= 100 else ('warn' if budget_used >= 80 else 'ok') %}
+        <div class="budget">
+            <div class="budget-figures">
+                <div>
+                    <p class="muted">Spent</p>
+                    <p class="budget-big">₹{{ month_total|inr }}</p>
+                </div>
+                <div class="right">
+                    <p class="muted">Budget</p>
+                    <p class="budget-big">₹{{ budget|inr }}</p>
+                </div>
+            </div>
+            <div class="progress progress-{{ level }}">
+                <span style="width: {{ [budget_used, 100]|min }}%"></span>
+            </div>
+            <p class="budget-status status-{{ level }}">
+                {% if budget_left >= 0 %}
+                    {{ "%.0f"|format(budget_used) }}% used · ₹{{ budget_left|inr }} left this month
+                {% else %}
+                    Over budget by ₹{{ (-budget_left)|inr }}
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="week">
+            <div class="card-subhead">
+                <h3>Last 7 days</h3>
+                <span class="muted">₹{{ week_total|inr }}</span>
+            </div>
+            <div class="bars">
+                {% for d in days %}
+                    <div class="bar-col {{ 'is-today' if loop.last }}" title="{{ d.date.strftime('%d %b') }}: ₹{{ d.amount|inr }}">
+                        <span class="bar-value">{{ '₹%.0f'|format(d.amount) if d.amount else '' }}</span>
+                        <div class="bar-track"><div class="bar" style="height: {{ [d.height, 3]|max if d.amount else 0 }}%"></div></div>
+                        <span class="bar-label">{{ 'Today' if loop.last else d.label }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Spending by category</h2>
+                <p class="muted">{{ month_name }}</p>
+            </div>
+        </div>
+
+        {% if breakdown %}
+            <div class="donut-wrap">
+                <svg class="donut" viewBox="0 0 42 42">
+                    <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#eef0f6" stroke-width="5"/>
+                    {% for c in breakdown %}
+                        <circle cx="21" cy="21" r="15.9155" fill="none"
+                                stroke="{{ c.color }}" stroke-width="5"
+                                stroke-dasharray="{{ '%.3f'|format(c.share) }} {{ '%.3f'|format(100 - c.share) }}"
+                                stroke-dashoffset="{{ '%.3f'|format(25 - c.offset) }}"/>
+                    {% endfor %}
+                </svg>
+                <div class="donut-center">
+                    <span class="muted">This month</span>
+                    <strong>₹{{ month_total|inr }}</strong>
+                </div>
+            </div>
+
+            <ul class="legend">
+                {% for c in breakdown %}
+                    <li>
+                        <span class="legend-dot" style="background: {{ c.color }}"></span>
+                        <span class="legend-name">{{ c.icon }} {{ c.name }}</span>
+                        <span class="legend-share">{{ "%.0f"|format(c.share) }}%</span>
+                        <span class="legend-amount">₹{{ c.amount|inr }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="empty-state">
+                <span>📊</span>
+                <p>No expenses this month yet.</p>
+                <button class="btn btn-primary btn-sm" data-open="addModal">Add your first expense</button>
+            </div>
+        {% endif %}
+    </div>
+
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2>Recent transactions</h2>
+            <p class="muted">Your latest expenses</p>
+        </div>
+        <a href="{{ url_for('expenses_page') }}" class="btn btn-ghost btn-sm">View all →</a>
+    </div>
+
+    {% if recent %}
+        <ul class="tx-list">
+            {% for e in recent %}
+                {% set meta = categories.get(e.category, categories['Other']) %}
+                <li class="tx">
+                    <span class="tx-icon" style="--c: {{ meta.color }}">{{ meta.icon }}</span>
+                    <div class="tx-main">
+                        <strong>{{ e.name }}</strong>
+                        <span class="muted">{{ e.category }} · {{ e.expense_date.strftime('%d %b %Y') }}</span>
+                    </div>
+                    <span class="tx-amount">−₹{{ e.amount|inr }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <div class="empty-state">
+            <span>🧾</span>
+            <p>No transactions yet. Add an expense to get started.</p>
+        </div>
+    {% endif %}
+</section>
+
+<dialog class="modal modal-sm" id="budgetModal">
+    <form method="POST" action="{{ url_for('update_budget') }}" class="modal-body">
+        <div class="modal-head">
+            <div>
+                <h2>Monthly budget</h2>
+                <p>Set how much you plan to spend each month.</p>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+        </div>
+        <label class="field">
+            <span>Budget (₹)</span>
+            <input type="number" name="budget" min="1" step="0.01" value="{{ '%.2f'|format(budget) }}" required>
+        </label>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Save budget</button>
+        </div>
+    </form>
+</dialog>
+
+{% endblock %}

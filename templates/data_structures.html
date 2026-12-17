@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Data Structures{% endblock %}
+{% block heading %}Data Structures{% endblock %}
+{% block subheading %}Live view of the List, Dictionary, Stack and Queue behind the app{% endblock %}
+
+{% block content %}
+{% set SHOW = 7 %}
+
+<section class="ds-intro card">
+    <div class="ds-flow">
+        <div class="flow-step"><span>1</span><p><strong>MySQL</strong><br><small>permanent storage</small></p></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><span>2</span><p><strong>Load on startup</strong><br><small>rows read oldest first</small></p></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><span>3</span><p><strong>List · Stack · Queue</strong><br><small>kept in sync in memory</small></p></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><span>4</span><p><strong>Every change</strong><br><small>updates MySQL and all three</small></p></div>
+    </div>
+</section>
+
+<section class="grid-2">
+
+    <!-- STACK -->
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <span class="op-tag tag-stack">LIFO</span>
+                <h2>Stack</h2>
+                <p class="muted">Last in, first out. Used for <strong>Undo</strong>.</p>
+            </div>
+            <form method="POST" action="{{ url_for('undo_expense') }}"
+                  data-confirm="Pop the top of the stack? The newest expense will be deleted.">
+                <input type="hidden" name="next" value="{{ url_for('data_structures_page') }}">
+                <button class="btn btn-stack btn-sm" {{ 'disabled' if not stack_items }}>pop()</button>
+            </form>
+        </div>
+
+        {% if stack_items %}
+            <div class="stack-viz">
+                {% for e in stack_items[:SHOW] %}
+                    <div class="stack-item {{ 'is-top' if loop.first }}">
+                        {% if loop.first %}<span class="pointer">TOP →</span>{% endif %}
+                        <span class="item-name">{{ e.name }}</span>
+                        <span class="item-amount">₹{{ e.amount|inr }}</span>
+                    </div>
+                {% endfor %}
+                {% if stack_items|length > SHOW %}
+                    <div class="more">+ {{ stack_items|length - SHOW }} more below</div>
+                {% endif %}
+                <div class="stack-base">bottom</div>
+            </div>
+        {% else %}
+            <div class="empty-state small"><p>Stack is empty</p></div>
+        {% endif %}
+        <p class="size-line">size = {{ stack_items|length }}</p>
+    </div>
+
+    <!-- QUEUE -->
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <span class="op-tag tag-queue">FIFO</span>
+                <h2>Queue</h2>
+                <p class="muted">First in, first out. Used for <strong>Remove oldest</strong>.</p>
+            </div>
+            <form method="POST" action="{{ url_for('remove_oldest') }}"
+                  data-confirm="Dequeue the front of the queue? The oldest expense will be deleted.">
+                <input type="hidden" name="next" value="{{ url_for('data_structures_page') }}">
+                <button class="btn btn-queue btn-sm" {{ 'disabled' if not queue_items }}>dequeue()</button>
+            </form>
+        </div>
+
+        {% if queue_items %}
+            <div class="queue-labels"><span>← FRONT (dequeue)</span><span>REAR (enqueue) ←</span></div>
+            <div class="queue-viz">
+                {% for e in queue_items[:SHOW] %}
+                    <div class="queue-item {{ 'is-front' if loop.first }} {{ 'is-rear' if loop.last and queue_items|length <= SHOW }}">
+                        <span class="item-index">{{ loop.index0 }}</span>
+                        <span class="item-name">{{ e.name }}</span>
+                        <span class="item-amount">₹{{ e.amount|inr }}</span>
+                    </div>
+                {% endfor %}
+                {% if queue_items|length > SHOW %}
+                    <div class="queue-item more-item">
+                        <span class="item-name">+{{ queue_items|length - SHOW }}</span>
+                        <span class="item-amount">… {{ queue_items[-1].name }}</span>
+                    </div>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="empty-state small"><p>Queue is empty</p></div>
+        {% endif %}
+        <p class="size-line">size = {{ queue_items|length }}</p>
+    </div>
+
+</section>
+
+<section class="grid-2">
+
+    <!-- LIST -->
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <span class="op-tag tag-list">Ordered</span>
+                <h2>List</h2>
+                <p class="muted">Every expense in insertion order. Used for history, search, filters and totals.</p>
+            </div>
+        </div>
+        {% if list_items %}
+            <div class="list-viz">
+                {% for e in list_items[:SHOW] %}
+                    <div class="list-cell">
+                        <span class="item-index">[{{ loop.index0 }}]</span>
+                        <span class="item-name">{{ e.name }}</span>
+                    </div>
+                {% endfor %}
+                {% if list_items|length > SHOW %}
+                    <div class="list-cell more-item"><span class="item-name">… {{ list_items|length - SHOW }} more</span></div>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="empty-state small"><p>List is empty</p></div>
+        {% endif %}
+        <p class="size-line">len(expenses) = {{ list_items|length }}</p>
+    </div>
+
+    <!-- DICTIONARY -->
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <span class="op-tag tag-dict">Key → Value</span>
+                <h2>Dictionary</h2>
+                <p class="muted">Each expense is stored as a dictionary. Showing the stack top.</p>
+            </div>
+        </div>
+        {% if sample %}
+<pre class="code">expense = {
+    <span class="k">"id"</span>: <span class="n">{{ sample.id }}</span>,
+    <span class="k">"name"</span>: <span class="s">"{{ sample.name }}"</span>,
+    <span class="k">"amount"</span>: <span class="n">{{ '%.2f'|format(sample.amount) }}</span>,
+    <span class="k">"category"</span>: <span class="s">"{{ sample.category }}"</span>,
+    <span class="k">"expense_date"</span>: <span class="s">"{{ sample.expense_date.isoformat() }}"</span>,
+    <span class="k">"note"</span>: {% if sample.note %}<span class="s">"{{ sample.note }}"</span>{% else %}<span class="n">None</span>{% endif %}
+}</pre>
+        {% else %}
+            <div class="empty-state small"><p>No expense to show</p></div>
+        {% endif %}
+    </div>
+
+</section>
+
+<section class="grid-2">
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Time complexity</h2>
+                <p class="muted">Cost of each operation used in this project</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table compact">
+                <thead><tr><th>Operation</th><th>Structure</th><th>Python</th><th>Big-O</th></tr></thead>
+                <tbody>
+                    <tr><td>Add expense</td><td>List / Stack / Queue</td><td><code>append()</code></td><td><span class="bigo good">O(1)</span></td></tr>
+                    <tr><td>Undo last</td><td>Stack</td><td><code>pop()</code></td><td><span class="bigo good">O(1)</span></td></tr>
+                    <tr><td>Peek top / front</td><td>Stack / Queue</td><td><code>items[-1]</code>, <code>items[0]</code></td><td><span class="bigo good">O(1)</span></td></tr>
+                    <tr><td>Remove oldest</td><td>Queue</td><td><code>pop(0)</code></td><td><span class="bigo mid">O(n)</span></td></tr>
+                    <tr><td>Lookup field</td><td>Dictionary</td><td><code>expense["amount"]</code></td><td><span class="bigo good">O(1)</span></td></tr>
+                    <tr><td>Search / filter</td><td>List</td><td>list comprehension</td><td><span class="bigo mid">O(n)</span></td></tr>
+                    <tr><td>Sort history</td><td>List</td><td><code>sorted()</code></td><td><span class="bigo mid">O(n log n)</span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Operation log</h2>
+                <p class="muted">Recent operations since the server started</p>
+            </div>
+        </div>
+        {% if log %}
+            <ul class="log">
+                {% for entry in log %}
+                    <li>
+                        <span class="log-op">{{ entry.operation }}</span>
+                        <span class="log-msg">{{ entry.message }}</span>
+                        <span class="log-time">{{ entry.time }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <div class="empty-state small"><p>No operations yet</p></div>
+        {% endif %}
+    </div>
+
+</section>
+
+{% endblock %}

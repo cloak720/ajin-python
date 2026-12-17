@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Expenses{% endblock %}
+{% block heading %}Expenses{% endblock %}
+{% block subheading %}Search, filter and manage every expense{% endblock %}
+
+{% block content %}
+
+<section class="ops">
+    <div class="op-card op-stack">
+        <div class="op-info">
+            <span class="op-tag">Stack · LIFO</span>
+            <h3>Undo last expense</h3>
+            <p class="muted">
+                {% if stack_top %}Top of stack: <strong>{{ stack_top.name }}</strong> (₹{{ stack_top.amount|inr }})
+                {% else %}The stack is empty.{% endif %}
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('undo_expense') }}"
+              data-confirm="Undo the last added expense{{ ' “' ~ stack_top.name ~ '”' if stack_top }}? It will be popped from the stack and deleted.">
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+            <button class="btn btn-stack" {{ 'disabled' if not stack_top }}>↶ Pop (Undo)</button>
+        </form>
+    </div>
+
+    <div class="op-card op-queue">
+        <div class="op-info">
+            <span class="op-tag">Queue · FIFO</span>
+            <h3>Remove oldest expense</h3>
+            <p class="muted">
+                {% if queue_front %}Front of queue: <strong>{{ queue_front.name }}</strong> (₹{{ queue_front.amount|inr }})
+                {% else %}The queue is empty.{% endif %}
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('remove_oldest') }}"
+              data-confirm="Remove the oldest expense{{ ' “' ~ queue_front.name ~ '”' if queue_front }}? It will be dequeued and deleted.">
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+            <button class="btn btn-queue" {{ 'disabled' if not queue_front }}>⇥ Dequeue</button>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <form class="filters" method="GET" action="{{ url_for('expenses_page') }}">
+        <div class="search">
+            <svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.3 4.3 1.4-1.4-4.3-4.3A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+            <input type="search" name="q" value="{{ query }}" placeholder="Search by name or note">
+        </div>
+        <select name="category" data-autosubmit>
+            <option value="">All categories</option>
+            {% for name, meta in categories.items() %}
+                <option value="{{ name }}" {{ 'selected' if name == category }}>{{ meta.icon }} {{ name }}</option>
+            {% endfor %}
+        </select>
+        <select name="sort" data-autosubmit>
+            {% for key, option in sort_options.items() %}
+                <option value="{{ key }}" {{ 'selected' if key == sort }}>{{ option[0] }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-ghost">Apply</button>
+        {% if query or category or sort != 'newest' %}
+            <a href="{{ url_for('expenses_page') }}" class="link-reset">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="table-summary">
+        <span>Showing <strong>{{ items|length }}</strong> expense{{ '' if items|length == 1 else 's' }}</span>
+        <span>Total <strong>₹{{ filtered_total|inr }}</strong></span>
+    </div>
+
+    {% if items %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Expense</th>
+                        <th>Category</th>
+                        <th>Date</th>
+                        <th class="num">Amount</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in items %}
+                        {% set meta = categories.get(e.category, categories['Other']) %}
+                        <tr>
+                            <td>
+                                <div class="cell-main">
+                                    <span class="tx-icon sm" style="--c: {{ meta.color }}">{{ meta.icon }}</span>
+                                    <div>
+                                        <strong>{{ e.name }}</strong>
+                                        {% if e.note %}<span class="muted cell-note">{{ e.note }}</span>{% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="badge" style="--c: {{ meta.color }}">{{ e.category }}</span></td>
+                            <td class="muted">{{ e.expense_date.strftime('%d %b %Y') }}</td>
+                            <td class="num"><strong>₹{{ e.amount|inr }}</strong></td>
+                            <td class="actions">
+                                <form method="POST" action="{{ url_for('delete_expense', expense_id=e.id) }}"
+                                      data-confirm="Delete “{{ e.name }}”? This cannot be undone.">
+                                    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                    <button class="icon-btn danger" aria-label="Delete {{ e.name }}" title="Delete">
+                                        <svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h2v-8h-2Zm4 0v8h2v-8h-2Z" transform="translate(0 -1)"/></svg>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <span>🔍</span>
+            {% if query or category %}
+                <p>No expenses match your filters.</p>
+                <a href="{{ url_for('expenses_page') }}" class="btn btn-ghost btn-sm">Clear filters</a>
+            {% else %}
+                <p>No expenses yet.</p>
+                <button class="btn btn-primary btn-sm" data-open="addModal">Add your first expense</button>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+
+{% endblock %}

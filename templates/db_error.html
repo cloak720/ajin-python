@@ -3,24 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Database Error | Personal Expense Tracker</title>
+    <title>Database unavailable · SpendWise</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-    <div class="container">
-        <header>
-            <h1>Personal Expense Tracker</h1>
-            <p>Could not connect to the MySQL database</p>
-        </header>
-
-        <section>
-            <h2>Database connection failed</h2>
-            <p class="empty">{{ error }}</p>
-            <p style="margin-top: 16px; font-size: 14px; color: #858ba2;">
-                Make sure MySQL is running, your <code>.env</code> file has the
-                right credentials, and you have run <code>python init_db.py</code>.
-            </p>
-        </section>
+<body class="center-page">
+    <div class="card error-card">
+        <span class="brand-logo big">₹</span>
+        <h1>Can't reach the database</h1>
+        <p class="muted">SpendWise could not connect to MySQL.</p>
+        <pre class="code error-code">{{ error }}</pre>
+        <ol class="steps">
+            <li>Make sure the MySQL server is running.</li>
+            <li>Check the credentials in your <code>.env</code> file.</li>
+            <li>Run <code>python init_db.py</code> to create the tables.</li>
+        </ol>
+        <a href="/" class="btn btn-primary">Try again</a>
     </div>
 </body>
 </html>
